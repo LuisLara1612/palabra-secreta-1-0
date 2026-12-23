@@ -40,6 +40,8 @@ body{margin:0;font-size:14px}
 .mmode[aria-pressed="true"]{background:#d64545;color:#fff}
 @media (hover:hover) and (pointer:fine){.mn:not(.op):not(.bm):hover{filter:brightness(1.2)}}
 .hrow2{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.ver{text-align:center;color:var(--muted);font-size:.78rem;font-weight:700;margin:14px 0 6px}
+.ver button{border:0;background:none;color:var(--brand-amber);font:inherit;cursor:pointer;padding:10px 4px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
 <style>
@@ -973,7 +975,7 @@ for (const w of new Set(POOL)){ const n = [...w].length; (BYLEN[n] = BYLEN[n] ||
 const LENGTHS = [4,5,6,7,8];
 const ROWS = 6;
 const DUO_ROWS = 7;
-const NEWS_VER = 12;
+const NEWS_VER = 12, APP_VER = 27;
 const CUTOVER = '2026-11-01';
 // Número de WhatsApp para recibir reportes (con lada, sin + ni espacios). Vacío = el jugador elige el contacto.
 const REPORT_WA = '';
@@ -5919,7 +5921,7 @@ function homeHTML(){
   const weekend = [0, 6].includes(new Date().getDay());
   return `<div class="homev">
     <div class="hello">
-      <div><b>${saludo}${settings.name ? ', ' + esc(settings.name) : ''} ${settings.avatar || ''}</b><small>${fecha[0].toUpperCase() + fecha.slice(1)}${cur ? ` · 🔥 ${cur} ${cur === 1 ? 'día' : 'días'} seguidos` : ''}</small></div>
+      <div><b>${saludo}${settings.name ? ', ' + esc(settings.name) : ''} ${settings.avatar || ''}</b><small>${fecha[0].toUpperCase() + fecha.slice(1)}${cur ? ` · 🔥 ${cur} ${cur === 1 ? 'día' : 'días seguidos'}` : ''}</small></div>
       <button class="lvl" data-go="stats" aria-label="Nivel ${lv.level}, ${xp.coins} monedas"><b>Nivel ${lv.level}</b><span class="wbar"><i style="width:${lv.pct}%"></i></span><small>🪙 ${xp.coins}</small></button>
     </div>
     ${backupDue() ? '<div class="bkbanner"><span>💾 Guarda un respaldo para no perder tu progreso</span><button data-go="backup">Hacerlo</button><button data-go="bksnooze" aria-label="Recordar después">✕</button></div>' : ''}
@@ -5956,6 +5958,7 @@ function homeHTML(){
       ${card('news', 'Novedades', 'Lo nuevo')}
       ${card('fb', 'Comentarios', 'Reporta o sugiere')}
     </div>`)}
+    <p class="ver">Versión ${APP_VER}${window.top === window && 'serviceWorker' in navigator ? ' · <button data-go="update">Buscar actualización</button>' : ''}</p>
   </div>`;
 }
 function miniCal(){
@@ -5974,7 +5977,25 @@ function homeSideExtra(){
   return miniCal() + `<section class="sbox"><h3>Tus récords</h3><div class="recs">${rec.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b><em>${r[2]}</em></div>`).join('')}</div><button class="secondary mini-btn" id="sSt">Todas las estadísticas</button></section>`;
 }
 { const rs = renderSide; renderSide = () => { rs(); if ($('sCal')) $('sCal').onclick = () => openCalendar(0); if ($('sSt')) $('sSt').onclick = openStats } }
+// compara con la versión publicada; si hay una nueva, borra solo la copia de la app (nunca el progreso) y recarga
+async function checkUpdate(){
+  toast('Buscando actualización…');
+  let live = 0;
+  try{
+    const r = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    live = +((/palabra-v(\d+)/.exec(await r.text()) || [])[1] || 0);
+    if (!live) throw 0;
+  }catch(e){ return toast('No se pudo conectar con la página del juego. Revisa tu internet o cambia entre Wi-Fi y datos.') }
+  if (live <= APP_VER) return toast(`Ya tienes la versión más nueva (${APP_VER})`);
+  try{
+    for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === new URL('./', location.href).href) await r.unregister();
+    for (const k of await caches.keys()) if (k.startsWith('palabra-v')) await caches.delete(k);
+  }catch(e){}
+  location.replace(location.pathname + '?v=' + live);
+}
 const HOME_GO = {
+  update: checkUpdate,
   daily: () => { const dp = dailyProgress(), i = dp.findIndex(x => x !== 'w' && x !== 'l'); store.set('ps-mode', 'daily'); store.set('ps-len', LENGTHS[i < 0 ? 1 : i]); goNormal('daily') },
   free: () => { store.set('ps-mode', 'free'); goNormal('free') },
   xdaily: () => startCross('daily'), sdaily: () => startSoup('daily'), mdaily: () => startMines('daily'), mines: openMines,
