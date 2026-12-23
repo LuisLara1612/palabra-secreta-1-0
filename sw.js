@@ -1,4 +1,4 @@
-const CACHE = 'palabra-v27';
+const CACHE = 'palabra-v28';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const HOME = new URL('./', self.location).pathname;
 // cache: 'reload' evita guardar una copia vieja del navegador al instalar

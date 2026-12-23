@@ -42,6 +42,8 @@ body{margin:0;font-size:14px}
 .hrow2{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .ver{text-align:center;color:var(--muted);font-size:.78rem;font-weight:700;margin:14px 0 6px}
 .ver button{border:0;background:none;color:var(--brand-amber);font:inherit;cursor:pointer;padding:10px 4px}
+.msnd{border:0;border-radius:12px;width:44px;height:44px;font-size:1.15rem;background:var(--surface-2);cursor:pointer;flex:none}
+.msnd[aria-pressed="false"]{opacity:.55}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
 <style>
@@ -975,7 +977,7 @@ for (const w of new Set(POOL)){ const n = [...w].length; (BYLEN[n] = BYLEN[n] ||
 const LENGTHS = [4,5,6,7,8];
 const ROWS = 6;
 const DUO_ROWS = 7;
-const NEWS_VER = 12, APP_VER = 27;
+const NEWS_VER = 13, APP_VER = 28;
 const CUTOVER = '2026-11-01';
 // Número de WhatsApp para recibir reportes (con lada, sin + ni espacios). Vacío = el jugador elige el contacto.
 const REPORT_WA = '';
@@ -3578,6 +3580,7 @@ function showNews(after){
       <span><i class="ico">💣</i>¡Nuevo juego: Buscaminas! Fácil, Normal y Difícil</span>
       <span><i class="ico">📅</i>Buscaminas del día: el mismo tablero para todos, compara tu % con tus amigos</span>
       <span><i class="ico">🚩</i>Mantén presionada una casilla para marcar una mina, o usa el botón ⛏️/🚩</span>
+      <span><i class="ico">🔊</i>Buscaminas con sonido: excavar, banderas, explosión y victoria. Se apaga con el botón 🔊</span>
     </div>
     <p class="sub">Todo está en el Inicio 🏠.</p>
     <button class="primary" id="nOk">¡Genial!</button>`, () => { $('nOk').onclick = () => { closeModal(); if (after) after() } });
@@ -6119,10 +6122,45 @@ function startMines(kind, fresh){
   if (st.done) return setTimeout(minesResult, 300);
   pane.t0 = Date.now(); clearInterval(pTimer); pTimer = setInterval(() => { const el = $('pTime'); if (el) el.textContent = mmss(pNow()) }, 500);
 }
+// ----- sonidos del buscaminas (hechos con código, funcionan sin internet) -----
+// tienen su propio interruptor: encendidos de inicio aunque los sonidos generales estén apagados
+const mSoundOn = () => settings.mSound !== false;
+let mNoiseBuf = null;
+function mSfx(kind, n = 0){
+  if (!mSoundOn()) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    if (!mNoiseBuf){ mNoiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = mNoiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
+    const t0 = actx.currentTime + .005;
+    const env = (at, vol, dur) => { const g = actx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + dur); g.connect(actx.destination); return g };
+    const tone = (f0, f1, at, dur, vol, type = 'triangle') => { const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0 + at); o.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur); o.connect(env(t0 + at, vol, dur)); o.start(t0 + at); o.stop(t0 + at + dur) };
+    const noise = (type, f0, f1, at, dur, vol) => { const b = actx.createBufferSource(), f = actx.createBiquadFilter(); b.buffer = mNoiseBuf; f.type = type; f.frequency.setValueAtTime(f0, t0 + at); f.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur); b.connect(f); f.connect(env(t0 + at, vol, dur)); b.start(t0 + at, Math.random() * .3); b.stop(t0 + at + dur) };
+    if (kind === 'dig'){ // tierra + una nota más aguda mientras más minas hay cerca
+      noise('bandpass', 1500, 500, 0, .07, .35); tone(300 + n * 70, 260 + n * 70, .01, .08, .12);
+    } else if (kind === 'cascade'){ // zona abierta: notas que suben, más largas si se abre más terreno
+      noise('bandpass', 1200, 2600, 0, .22, .22);
+      const sc = [392, 440, 523, 587, 659, 784, 880, 1047], k = Math.min(sc.length, 3 + Math.floor(n / 8));
+      for (let i = 0; i < k; i++) tone(sc[i], sc[i], i * .045, .12, .1);
+    } else if (kind === 'flag'){ noise('highpass', 2500, 3500, 0, .03, .18); tone(520, 780, .01, .09, .14) }
+    else if (kind === 'unflag'){ tone(700, 420, 0, .1, .12) }
+    else if (kind === 'mode'){ tone(n ? 620 : 440, n ? 620 : 440, 0, .05, .1, 'sine') }
+    else if (kind === 'hint'){ tone(1180, 1170, 0, .35, .12, 'sine'); tone(1180, 1170, .18, .35, .06, 'sine') }
+    else if (kind === 'boom'){ // estallido grave y otras minas que revientan después
+      noise('lowpass', 2600, 60, 0, .9, .65); tone(150, 32, 0, .7, .4, 'sine'); noise('highpass', 3000, 1200, 0, .08, .3);
+      [.38, .55, .68, .86].forEach((a, i) => noise('lowpass', 900 - i * 120, 90, a, .28, .28 - i * .04));
+    } else if (kind === 'win'){
+      [523, 659, 784].forEach((f, i) => tone(f, f, i * .11, .16, .14)); [523, 659, 784, 1047].forEach(f => tone(f, f, .36, .6, .08));
+    }
+  }catch(e){}
+}
+const mOpened = () => pane.open.reduce((a, o) => a + (o ? 1 : 0), 0);
+function mDigSound(before, i){ const d = mOpened() - before; if (d > 1) mSfx('cascade', d); else if (d === 1) mSfx('dig', mCount(i)) }
 function mReveal(i){
   if (pane.done || pane.open[i] || pane.flag[i]) return;
   if (pane.mine[i]){ pane.boom = i; return minesEnd(false) }
-  mFlood(i); sfx('key');
+  const before = mOpened(); mFlood(i);
+  if (mSafeLeft()) mDigSound(before, i);
   if (!mSafeLeft()) return minesEnd(true);
   paneSave(); PANE.mines.render();
 }
@@ -6130,14 +6168,15 @@ function mChord(i){
   if (pane.done || !pane.open[i]) return;
   const n = mCount(i), around = mAdj(i), flags = around.filter(j => pane.flag[j]).length;
   if (!n || flags !== n) return;
+  const before = mOpened();
   for (const j of around) if (!pane.open[j] && !pane.flag[j]){ if (pane.mine[j]){ pane.boom = j; return minesEnd(false) } mFlood(j) }
-  sfx('key');
+  if (mSafeLeft()) mDigSound(before, i);
   if (!mSafeLeft()) return minesEnd(true);
   paneSave(); PANE.mines.render();
 }
 function mFlag(i){
   if (pane.done || pane.open[i]) return;
-  pane.flag[i] = pane.flag[i] ? 0 : 1; buzz(15); paneSave(); PANE.mines.render();
+  pane.flag[i] = pane.flag[i] ? 0 : 1; mSfx(pane.flag[i] ? 'flag' : 'unflag'); buzz(15); paneSave(); PANE.mines.render();
 }
 function mTap(i, long){
   if (pane.done) return;
@@ -6153,8 +6192,8 @@ function minesEnd(won){
     const bk = 'ps-minas-best-' + (pane.kind === 'daily' ? 'daily' : pane.diff), best = store.get(bk, null);
     pane.record = !pane.hints && (!best || pane.elapsed < best); if (pane.record) store.set(bk, pane.elapsed);
     unlock('minas'); if (pane.diff === 'hard' && pane.kind !== 'daily') unlock('minasdificil');
-    sfx('win'); setTimeout(confetti, 250);
-  } else { sfx('lose'); buzz([60, 40, 120]) }
+    mSfx('win'); setTimeout(confetti, 250);
+  } else { mSfx('boom'); buzz([60, 40, 120]) }
   const w = store.get('ps-minas-stats', { played: 0, wins: 0 }); w.played++; if (won) w.wins++; store.set('ps-minas-stats', w);
   paneSave(); markDay(); PANE.mines.render(); modeLine(); renderSide();
   emit('mines', { kind: pane.kind, won, diff: pane.diff });
@@ -6189,7 +6228,9 @@ const MNUM = ['', '#4a90e2', '#2f9a5c', '#e0533a', '#7a4fd0', '#b3402a', '#1f9aa
 PANE.mines = {
   build(){
     $('pane').innerHTML = `<div class="mines" id="mines" style="grid-template-columns:repeat(${pane.C}, var(--mc))"></div>
-      <div class="mbar"><span id="mLeft"></span><button id="mMode" class="mmode" aria-pressed="false">⛏️ Abrir</button></div>`;
+      <div class="mbar"><span id="mLeft"></span><button id="mMode" class="mmode" aria-pressed="false">⛏️ Abrir</button><button id="mSnd" class="msnd"></button></div>`;
+    const snd = () => { const b = $('mSnd'), on = mSoundOn(); b.textContent = on ? '🔊' : '🔇'; b.setAttribute('aria-label', on ? 'Apagar sonido' : 'Encender sonido'); b.setAttribute('aria-pressed', on) };
+    snd(); $('mSnd').onclick = () => { settings.mSound = !mSoundOn(); store.set('ps-settings', settings); snd(); mSfx('flag') };
     const g = $('mines');
     g.innerHTML = Array.from({ length: pane.R * pane.C }, (_, i) => `<button class="mn" data-i="${i}" aria-label="Casilla ${Math.floor(i / pane.C) + 1}, ${i % pane.C + 1}"></button>`).join('');
     let lp = null, lpDone = false;
@@ -6202,7 +6243,7 @@ PANE.mines = {
     };
     g.onpointerup = e => { clearTimeout(lp); const b = e.target.closest('.mn'); if (!b || lpDone || e.button === 2) return; mTap(+b.dataset.i, false) };
     g.onpointerleave = g.onpointercancel = () => clearTimeout(lp);
-    $('mMode').onclick = () => { pane.flagMode = !pane.flagMode; PANE.mines.render() };
+    $('mMode').onclick = () => { pane.flagMode = !pane.flagMode; mSfx('mode', pane.flagMode ? 1 : 0); PANE.mines.render() };
   },
   size(){
     const w = wrap.clientWidth, h = wrap.clientHeight - 56, gap = 2;
@@ -6236,7 +6277,7 @@ PANE.mines = {
     const i = pick[Math.floor(Math.random() * pick.length)];
     pane.hints++; paneSave();
     const b = $('mines').children[i]; if (b){ b.classList.remove('hint'); void b.offsetWidth; b.classList.add('hint') }
-    toast('La casilla que parpadea es segura (−10 % por pista)');
+    mSfx('hint'); toast('La casilla que parpadea es segura (−10 % por pista)');
   },
   line(){ return `💣 ${pane.kind === 'daily' ? 'Del día' : mDiffOf(pane).label} · ⏱ <span id="pTime">${mmss(pNow())}</span> <button id="mlExit">Salir</button>` },
   canNew(){ return pane.kind !== 'daily' },
