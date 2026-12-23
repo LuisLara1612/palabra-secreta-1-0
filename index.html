@@ -22,6 +22,24 @@ if (GOATCOUNTER){ const s = document.createElement('script'); s.async = true; s.
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;height:100%}
 body{margin:0;font-size:14px}
 [hidden]{display:none!important}
+
+.mines{display:grid;gap:2px;justify-content:center;margin:0 auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.mn{width:var(--mc);height:var(--mc);border:0;border-radius:5px;padding:0;background:var(--surface-2);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25);font:800 calc(var(--mc) * .52) var(--display);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-touch-callout:none}
+.square .mn{border-radius:0}
+.mn.op{background:var(--surface);box-shadow:none;cursor:default}
+.mn.fl{background:var(--surface-2);font-size:calc(var(--mc) * .5)}
+.mn.bm{background:var(--surface);font-size:calc(var(--mc) * .55)}
+.mn.boom{background:#d64545}
+.mn.ok{background:color-mix(in srgb, var(--green) 45%, var(--surface))}
+.mn.bad{background:var(--surface)}
+.mn.hint{animation:mhint 1.2s ease 2}
+@keyframes mhint{0%,100%{box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}50%{box-shadow:0 0 0 3px var(--brand-amber)}}
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:520px;margin:10px auto 0;padding:0 2px}
+.mbar span{font-weight:800;font-size:.85rem;color:var(--muted)}
+.mmode{border:0;border-radius:12px;padding:10px 16px;font:800 .9rem var(--body);background:var(--surface-2);color:var(--fg);cursor:pointer;min-width:120px}
+.mmode[aria-pressed="true"]{background:#d64545;color:#fff}
+@media (hover:hover) and (pointer:fine){.mn:not(.op):not(.bm):hover{filter:brightness(1.2)}}
+.hrow2{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
 <style>
@@ -955,7 +973,7 @@ for (const w of new Set(POOL)){ const n = [...w].length; (BYLEN[n] = BYLEN[n] ||
 const LENGTHS = [4,5,6,7,8];
 const ROWS = 6;
 const DUO_ROWS = 7;
-const NEWS_VER = 11;
+const NEWS_VER = 12;
 const CUTOVER = '2026-11-01';
 // Número de WhatsApp para recibir reportes (con lada, sin + ni espacios). Vacío = el jugador elige el contacto.
 const REPORT_WA = '';
@@ -2852,7 +2870,7 @@ function markDaily(){
 function buildBoard(){
   board.classList.remove('duo');
   const pm = !!PANE[mode];
-  board.hidden = mode === 'cross' || pm; $('xgrid').hidden = mode !== 'cross'; $('pane').hidden = !pm; kb.hidden = ['soup','quiz','memo','kids','home'].includes(mode);
+  board.hidden = mode === 'cross' || pm; $('xgrid').hidden = mode !== 'cross'; $('pane').hidden = !pm; kb.hidden = ['soup','quiz','memo','kids','home','mines'].includes(mode);
   if (pm){ PANE[mode].build(); return sizeBoard() }
   if (mode === 'cross'){ crossBuild(); return sizeBoard() }
   if (mode === 'duo'){ duoBuild(); return sizeBoard() }
@@ -3092,6 +3110,8 @@ const ACH = [
   ['dias7','📅','Constante','Juega 7 días seguidos'],
   ['palabras100','📖','Diccionario andante','Descubre 100 palabras'],
   ['sopadificil','🦅','Ojo de águila','Resuelve una sopa Difícil o Experto sin ayudas'],
+  ['minas','💣','Artificiero','Gana un buscaminas'],
+  ['minasdificil','🧨','Nervios de acero','Gana un buscaminas Difícil'],
   ['crucidificil','🧠','Mente maestra','Resuelve un crucigrama Difícil sin ayudas'],
   ['quiz10','🎓','Sabelotodo de verdad','Saca 10 de 10 en ¿Qué significa?'],
   ['memo','🃏','Buena memoria','Completa un Memorama'],
@@ -3553,10 +3573,9 @@ function showNews(after){
   store.set('ps-news', NEWS_VER);
   showModal(`<h2>Novedades</h2>
     <div class="legend">
-      <span><i class="ico">🎯</i>Ahora cada partida tiene una calificación del 0 al 100 %</span>
-      <span><i class="ico">🟩</i>Palabras: cuenta los intentos, las pistas y el tiempo</span>
-      <span><i class="ico">🧩</i>Crucigrama y sopa: cuenta tu tiempo contra un tiempo meta y las ayudas</span>
-      <span><i class="ico">📤</i>Comparte tu porcentaje y compáralo con tus amigos: gana quien tenga más</span>
+      <span><i class="ico">💣</i>¡Nuevo juego: Buscaminas! Fácil, Normal y Difícil</span>
+      <span><i class="ico">📅</i>Buscaminas del día: el mismo tablero para todos, compara tu % con tus amigos</span>
+      <span><i class="ico">🚩</i>Mantén presionada una casilla para marcar una mina, o usa el botón ⛏️/🚩</span>
     </div>
     <p class="sub">Todo está en el Inicio 🏠.</p>
     <button class="primary" id="nOk">¡Genial!</button>`, () => { $('nOk').onclick = () => { closeModal(); if (after) after() } });
@@ -3721,7 +3740,7 @@ function newFree(){
   game = { answer: pick(freeList(COLS), game && game.answer), guesses: [], over: false, won: false, hint: null }; save(); render();
 }
 function modeLine(){
-  const el = $('modeLine'); el.hidden = !['reto','cat','time','arch','duo','pass','cross','soup','anag','hang','streak','quiz','memo','kids'].includes(mode);
+  const el = $('modeLine'); el.hidden = !['reto','cat','time','arch','duo','pass','cross','soup','anag','hang','streak','quiz','memo','kids','mines'].includes(mode);
   $('clueBar').hidden = mode !== 'cross';
   if (mode === 'reto') el.innerHTML = `Reto de un amigo · ${COLS} letras <button id="mlExit">Salir</button>`;
   if (mode === 'cat') el.innerHTML = `${CATS[cat.key]} · ${COLS} letras <button id="mlExit">Salir</button>`;
@@ -4425,7 +4444,7 @@ function renderSide(){
     return `<button class="${over ? (g.won ? 'win' : 'lose') : ''}${mode === 'daily' && COLS === n ? ' cur' : ''}" data-td="${n}" aria-label="Palabra del día de ${n} letras">${n}<small>${sub}</small></button>`;
   }).join('');
   const xd = store.get('ps-cross-' + todayKey(), null), s = getStats(), m = special() ? baseMode() : mode;
-  const modes = [['🏠 Inicio', goHome], ['🧩 Crucigrama', openCross], ['🔎 Sopa de letras', openSoup], ['❓ ¿Qué significa?', openQuiz], ['🃏 Memorama', openMemo], ['🔀 Anagramas', openAnag], ['🎈 Ahorcado', openHang], ['🔥 Racha infinita', openStreak], ['👯 Doble palabra', openDuo], ['⏱️ Contrarreloj', openTime], ['🧸 Modo niños', openKids], ['✏️ Crea un juego', openCreateFor], ['🎯 Reto semanal', openWeekly], ['📊 Estadísticas', openStats]];
+  const modes = [['🏠 Inicio', goHome], ['🧩 Crucigrama', openCross], ['🔎 Sopa de letras', openSoup], ['💣 Buscaminas', openMines], ['❓ ¿Qué significa?', openQuiz], ['🃏 Memorama', openMemo], ['🔀 Anagramas', openAnag], ['🎈 Ahorcado', openHang], ['🔥 Racha infinita', openStreak], ['👯 Doble palabra', openDuo], ['⏱️ Contrarreloj', openTime], ['🧸 Modo niños', openKids], ['✏️ Crea un juego', openCreateFor], ['🎯 Reto semanal', openWeekly], ['📊 Estadísticas', openStats]];
   el.innerHTML =
     box('Palabras de hoy', `<div class="today">${today}</div><div class="xcross"><span>🧩 Crucigrama del día</span><button class="secondary mini-btn" id="sdX">${xd && xd.done ? mmss(xd.elapsed) + ' ✓' : xd ? 'Continuar' : 'Jugar'}</button></div>`) +
     box('Más formas de jugar', `<div class="sgrid">${modes.map((x, i) => `<button data-sm="${i}">${x[0]}</button>`).join('')}</div>`) +
@@ -5064,14 +5083,14 @@ let tPaused = false;
 function pauseTimers(){
   if (tPaused) return; tPaused = true;
   if (mode === 'cross' && cross && !cross.done && cross.t0){ xPause(); cross.t0 = null }
-  if ((mode === 'soup' || mode === 'memo') && pane && !pane.done && pane.t0){ pane.elapsed += Date.now() - pane.t0; pane.t0 = null }
+  if ((mode === 'soup' || mode === 'memo' || mode === 'mines') && pane && !pane.done && pane.t0){ pane.elapsed += Date.now() - pane.t0; pane.t0 = null }
   if (mode === 'anag' && pane && !pane.over && pane.left == null) pane.left = pane.end - Date.now();
   if (mode === 'time' && timeRun && timeRun.left == null) timeRun.left = timeRun.end - Date.now();
 }
 function resumeTimers(){
   if (!tPaused) return; tPaused = false;
   if (mode === 'cross' && cross && !cross.done && xTimer) cross.t0 = Date.now();
-  if ((mode === 'soup' || mode === 'memo') && pane && !pane.done && pTimer) pane.t0 = Date.now();
+  if ((mode === 'soup' || mode === 'memo' || mode === 'mines') && pane && !pane.done && pTimer) pane.t0 = Date.now();
   if (mode === 'anag' && pane && pane.left != null){ pane.end = Date.now() + pane.left; pane.left = null }
   if (mode === 'time' && timeRun && timeRun.left != null){ timeRun.end = Date.now() + timeRun.left; timeRun.left = null }
 }
@@ -5168,7 +5187,8 @@ const REWARD = {
   win: d => d.mode === 'time' ? [4, 1] : [10 + Math.max(0, 6 - d.guesses) * 2 + (d.mode === 'duo' ? 10 : 0), 3],
   lose: () => [2, 0], cross: d => [d.giant ? 50 : 30, 10], soup: () => [20, 8],
   anag: d => [d.score * 2, Math.floor(d.score / 2)], hang: d => d.won ? [8, 3] : [2, 0],
-  quiz: d => [d.score * 2, Math.floor(d.score / 2)], memo: () => [15, 5]
+  quiz: d => [d.score * 2, Math.floor(d.score / 2)], memo: () => [15, 5],
+  mines: d => d.won ? [d.kind === 'daily' ? 25 : d.diff === 'hard' ? 30 : d.diff === 'easy' ? 10 : 18, 6] : [3, 0]
 };
 const WEEK_GOALS = [
   { t: 'Gana la palabra del día de 6 letras', on: (e, d) => e === 'win' && d.mode === 'daily' && d.len === 6 },
@@ -5250,6 +5270,7 @@ function openStats(){
     ['🔎', 'Sopas de letras', `${c2.soup || 0} resueltas${sb ? ` · récord ${mmss(sb)}` : ''}<br>${Object.entries(SOUP_DIFF).map(([k, v]) => `${v.label} ${store.get('ps-sopa-best-' + k, null) ? mmss(store.get('ps-sopa-best-' + k, null)) : '—'}`).join(' · ')}`],
     ['❓', '¿Qué significa?', `Mejor: ${store.get('ps-quiz-best', 0)} de 10`],
     ['🃏', 'Memorama', mb ? `Mejor: ${mb} movimientos` : 'Sin jugar'],
+    ['💣', 'Buscaminas', (() => { const w = store.get('ps-minas-stats', { played: 0, wins: 0 }), r = k => store.get('ps-minas-best-' + k, null) ? mmss(store.get('ps-minas-best-' + k, null)) : '—'; return `${w.wins} ganados de ${w.played}<br>Fácil ${r('easy')} · Normal ${r('normal')} · Difícil ${r('hard')} · Del día ${r('daily')}` })()],
     ['🔀', 'Anagramas', `Récord: ${store.get('ps-anag-best', 0)}`],
     ['🎈', 'Ahorcado', `${hang.wins} ganados · mejor racha ${hang.best}`],
     ['🔥', 'Racha infinita', `Récord: ${store.get('ps-streak-best', 0)}`],
@@ -5328,7 +5349,7 @@ function confirmLeave(){
   if (barEl) barEl.hidden = special() && mode !== 'arch';
   const ex = $('mlExit');
   if (ex && !$('modeLine').hidden){
-    const timed = (mode === 'cross' && cross && !cross.done) || (mode === 'soup' && pane && !pane.done) || (mode === 'anag' && pane && !pane.over) || (mode === 'time' && timeRun) || (mode === 'memo' && pane && !pane.done);
+    const timed = (mode === 'cross' && cross && !cross.done) || (mode === 'soup' && pane && !pane.done) || (mode === 'anag' && pane && !pane.over) || (mode === 'time' && timeRun) || (mode === 'memo' && pane && !pane.done) || (mode === 'mines' && pane && !pane.done);
     if (barEl && barEl.hidden && !$('newBtn').hidden) ex.insertAdjacentHTML('beforebegin', '<button id="mlNew">↻ Otra</button> ');
     if (mode === 'cross' && innerWidth < 900) ex.insertAdjacentHTML('beforebegin', `<button id="mlZoom" aria-label="${cross.zoom ? 'Ver todo el crucigrama' : 'Ampliar el crucigrama'}">${cross.zoom ? '🔍−' : '🔍+'}</button> `);
     if (timed) ex.insertAdjacentHTML('beforebegin', '<button id="mlPause" aria-label="Pausar"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true" style="vertical-align:-1px"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg></button> ');
@@ -5837,6 +5858,7 @@ const ICO = {
   free: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   cross: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/>',
   soup: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+  mines: '<circle cx="10.5" cy="14" r="6.5"/><path d="M15.2 9.3l2.3-2.3M19.5 3v1.6M21.5 5h-1.6M18.1 3.6l.8.8M20.9 3.6l-.8.8"/><path d="M7.5 12.5a3 3 0 0 1 3-3"/>',
   quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.8-1.1 1.5v.6"/><circle cx="12" cy="17" r=".9" fill="currentColor"/>',
   memo: '<rect x="3" y="7" width="11" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/>',
   anag: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
@@ -5861,9 +5883,9 @@ const ICO = {
   news: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
   fb: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
 };
-const ICO_COL = { daily: '#2f8a5c', free: '#3b82c4', cross: '#d98a12', soup: '#1f9aa0', quiz: '#8a5cd6', memo: '#c4467a', anag: '#c0582f', hang: '#d64545', streak: '#e0742a', duo: '#3b82c4', time: '#5f8f2a', cats: '#a0662a', kids: '#e0a106', reto: '#2f8a5c', create: '#8a5cd6', code: '#d98a12', pass: '#1f9aa0', stats: '#3b82c4', words: '#5f8f2a', cal: '#c4467a', hist: '#8a5cd6', ach: '#d98a12', backup: '#1f9aa0', help: '#3b82c4', tuto: '#2f8a5c', news: '#e0a106', fb: '#c0582f' };
+const ICO_COL = { mines: '#6b7484', daily: '#2f8a5c', free: '#3b82c4', cross: '#d98a12', soup: '#1f9aa0', quiz: '#8a5cd6', memo: '#c4467a', anag: '#c0582f', hang: '#d64545', streak: '#e0742a', duo: '#3b82c4', time: '#5f8f2a', cats: '#a0662a', kids: '#e0a106', reto: '#2f8a5c', create: '#8a5cd6', code: '#d98a12', pass: '#1f9aa0', stats: '#3b82c4', words: '#5f8f2a', cal: '#c4467a', hist: '#8a5cd6', ach: '#d98a12', backup: '#1f9aa0', help: '#3b82c4', tuto: '#2f8a5c', news: '#e0a106', fb: '#c0582f' };
 const ico = k => `<span class="hi" style="--c:${ICO_COL[k] || '#888'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg></span>`;
-const GAME_KEYS = ['free', 'cross', 'soup', 'quiz', 'memo', 'anag', 'hang', 'streak', 'duo', 'time', 'cats', 'kids'];
+const GAME_KEYS = ['free', 'cross', 'soup', 'mines', 'quiz', 'memo', 'anag', 'hang', 'streak', 'duo', 'time', 'cats', 'kids'];
 function homeHTML(){
   const xp = xpState(), lv = levelOf(xp.xp), dp = dailyProgress(), doneN = dp.filter(x => x === 'w' || x === 'l').length;
   const xd = store.get('ps-cross-' + todayKey(), null), sd = store.get('ps-sopa-' + todayKey(), null);
@@ -5884,7 +5906,8 @@ function homeHTML(){
     duo: ['Doble palabra', 'Dos a la vez'],
     time: ['Contrarreloj', tb ? `Récord: ${tb} aciertos` : '3 minutos'],
     cats: ['Categorías', `${Object.keys(CATS).length} temas`],
-    kids: ['Modo niños', alb ? `Álbum ${alb} de ${KIDS.length}` : 'Con dibujos']
+    kids: ['Modo niños', alb ? `Álbum ${alb} de ${KIDS.length}` : 'Con dibujos'],
+    mines: ['Buscaminas', store.get('ps-minas-best-normal', null) ? `Récord ${mmss(store.get('ps-minas-best-normal', null))}` : 'Esquiva las minas']
   };
   const card = (go, ttl, d) => `<button class="hcard" data-go="${go}">${ico(go)}<span class="ht"><b>${ttl}</b><small>${d}</small></span></button>`;
   const gcard = k => card(k, INFO[k][0], INFO[k][1]);
@@ -5905,6 +5928,7 @@ function homeHTML(){
       <div class="hrow2">
         <button class="hmini" data-go="xdaily">${ico('cross')}<span class="ht"><b>Crucigrama${weekend ? ' gigante' : ''}</b><small>${xd && xd.done ? mmss(xd.elapsed) + ' · ' + pctCross(xd).pct + ' % ✓' : xd ? 'Continuar' : 'Del día'}</small></span></button>
         <button class="hmini" data-go="sdaily">${ico('soup')}<span class="ht"><b>Sopa de letras</b><small>${sd && sd.done ? mmss(sd.elapsed) + ' · ' + pctSoup(sd).pct + ' % ✓' : sd ? 'Continuar' : 'Del día'}</small></span></button>
+        <button class="hmini" data-go="mdaily">${ico('mines')}<span class="ht"><b>Buscaminas</b><small>${(() => { const m = store.get('ps-minas-' + todayKey(), null); return m && m.done ? (m.won ? mmss(m.elapsed) + ' · ' : '💥 ') + pctMines(m).pct + ' % ✓' : m ? 'Continuar' : 'Del día' })()}</small></span></button>
       </div>
     </section>
     <section class="hsec"><h3>Reto semanal <button class="hlink" data-go="weekly">Ver todo</button></h3>
@@ -5953,7 +5977,7 @@ function homeSideExtra(){
 const HOME_GO = {
   daily: () => { const dp = dailyProgress(), i = dp.findIndex(x => x !== 'w' && x !== 'l'); store.set('ps-mode', 'daily'); store.set('ps-len', LENGTHS[i < 0 ? 1 : i]); goNormal('daily') },
   free: () => { store.set('ps-mode', 'free'); goNormal('free') },
-  xdaily: () => startCross('daily'), sdaily: () => startSoup('daily'),
+  xdaily: () => startCross('daily'), sdaily: () => startSoup('daily'), mdaily: () => startMines('daily'), mines: openMines,
   cross: () => openCross(), soup: () => openSoup(), quiz: openQuiz, memo: openMemo, anag: () => openAnag(), hang: () => openHang(), streak: () => openStreak(),
   duo: () => openDuo(), time: () => openTime(), cats: () => openCats(), kids: openKids,
   reto: () => openCreateReto(), create: openCreateFor, code: () => openEnterCode(), pass: () => openPass(),
@@ -6002,6 +6026,206 @@ $('menuBtn').onclick = () => { if (blockedInTuto()) return; if (mode === 'home')
 { const b = anagEnd; anagEnd = () => { b(); emit('anag', { score: pane.score }) } }
 { const b = hangEnd; hangEnd = w => { b(w); emit('hang', { won: w, miss: pane.miss }) } }
 { const b = streakAfter; streakAfter = w => { b(w); if (w) emit('streak', { count: store.get('ps-streak-run', { count: 0 }).count }) } }
+
+// =================== buscaminas ===================
+const MINES_DIFF = {
+  easy: { R: 9, C: 9, M: 10, label: 'Fácil', sub: '9×9 · 10 minas', par: 60000 },
+  normal: { R: 12, C: 12, M: 24, label: 'Normal', sub: '12×12 · 24 minas', par: 150000 },
+  hard: innerWidth < 600 ? { R: 16, C: 12, M: 38, label: 'Difícil', sub: '16×12 · 38 minas', par: 300000 } : { R: 16, C: 16, M: 40, label: 'Difícil', sub: '16×16 · 40 minas', par: 300000 }
+};
+const mDiffOf = p => MINES_DIFF[p.diff] || MINES_DIFF.normal;
+function minesGen(R, C, M, rand){
+  const n = R * C, idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]] }
+  const mine = Array(n).fill(0); idx.slice(0, M).forEach(i => mine[i] = 1);
+  const cnt = i => mAdjRC(i, R, C).reduce((s, j) => s + mine[j], 0);
+  // casilla de inicio: un cero lejos de la orilla si se puede (igual para todos en el del día)
+  const zeros = idx.filter(i => !mine[i] && cnt(i) === 0), inner = zeros.filter(i => { const r = Math.floor(i / C), c = i % C; return r > 0 && c > 0 && r < R - 1 && c < C - 1 });
+  const pool = inner.length ? inner : zeros.length ? zeros : idx.filter(i => !mine[i]);
+  return { R, C, M, mine, start: pool[Math.floor(rand() * pool.length)] };
+}
+function mAdjRC(i, R, C){
+  const r = Math.floor(i / C), c = i % C, out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++){
+    if (!dr && !dc) continue; const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && cc >= 0 && rr < R && cc < C) out.push(rr * C + cc);
+  }
+  return out;
+}
+const mAdj = i => mAdjRC(i, pane.R, pane.C);
+const mCount = i => mAdj(i).reduce((s, j) => s + pane.mine[j], 0);
+const mSafeLeft = () => pane.open.reduce((s, o, i) => s + (!o && !pane.mine[i] ? 1 : 0), 0);
+function mFlood(i){
+  const q = [i];
+  while (q.length){
+    const k = q.pop(); if (pane.open[k] || pane.mine[k]) continue;
+    pane.open[k] = 1; pane.flag[k] = 0;
+    if (mCount(k) === 0) mAdj(k).forEach(j => { if (!pane.open[j]) q.push(j) });
+  }
+}
+function openMines(){
+  const d = store.get('ps-minas-' + todayKey(), null), cur = settings.mDiff || 'normal';
+  showModal(`<h2>💣 Buscaminas</h2>
+    <p>Abre todas las casillas sin pisar una mina. Cada número dice cuántas minas hay alrededor. Mantén presionada una casilla (o usa 🚩) para marcar una mina.</p>
+    <div class="menu">
+      <button id="mDaily">📅 Buscaminas del día<small>${d && d.done ? (d.won ? `Ganado en ${mmss(d.elapsed)} · ${pctMines(d).pct} %` : 'Explotó · ' + pctMines(d).pct + ' %') + ' · ver resultado' : d ? 'Continuar' : 'El mismo tablero para todos: compara tu % con tus amigos'}</small></button>
+    </div>
+    <div class="opt-title">Libre</div>
+    <div class="pick-len row3">${Object.entries(MINES_DIFF).map(([k, v]) => `<button data-md="${k}" aria-pressed="${cur === k}">${v.label}<small>${v.sub}</small></button>`).join('')}</div>
+    <button class="primary" id="mFree">Jugar libre</button>
+    <button class="secondary" id="closeBtn">Cancelar</button>`, () => {
+    $('mDaily').onclick = () => startMines('daily');
+    document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { settings.mDiff = b.dataset.md; store.set('ps-settings', settings); document.querySelectorAll('[data-md]').forEach(x => x.setAttribute('aria-pressed', x === b)) });
+    $('mFree').onclick = () => startMines('free', true);
+  });
+}
+function startMines(kind, fresh){
+  leaveTo();
+  const key = kind === 'daily' ? 'ps-minas-' + todayKey() : 'ps-minas-free';
+  let st = store.get(key, null);
+  if (kind !== 'daily' && st && (fresh || st.done)) st = null;
+  if (st && (!Array.isArray(st.mine) || !Array.isArray(st.open))) st = null;
+  if (!st){
+    const diff = kind === 'daily' ? 'normal' : (settings.mDiff || 'normal'), D = MINES_DIFF[diff];
+    const rand = xrng(kind === 'daily' ? hash('minas' + todayKey()) : Math.floor(Math.random() * 4e9));
+    const g = minesGen(D.R, D.C, D.M, rand);
+    st = { type: 'mines', kind, diff, R: g.R, C: g.C, M: g.M, mine: g.mine, open: Array(g.R * g.C).fill(0), flag: Array(g.R * g.C).fill(0), start: g.start, hints: 0, elapsed: 0, done: false, won: false, boom: -1 };
+  }
+  mode = 'mines'; pane = Object.assign(st, { key, t0: null, flagMode: false });
+  if (!pane.open.some(Boolean)) mFlood(pane.start);
+  game = { answer: '', guesses: [], over: st.done, won: st.won, hint: null };
+  load(true); paneSave();
+  if (st.done) return setTimeout(minesResult, 300);
+  pane.t0 = Date.now(); clearInterval(pTimer); pTimer = setInterval(() => { const el = $('pTime'); if (el) el.textContent = mmss(pNow()) }, 500);
+}
+function mReveal(i){
+  if (pane.done || pane.open[i] || pane.flag[i]) return;
+  if (pane.mine[i]){ pane.boom = i; return minesEnd(false) }
+  mFlood(i); sfx('key');
+  if (!mSafeLeft()) return minesEnd(true);
+  paneSave(); PANE.mines.render();
+}
+function mChord(i){
+  if (pane.done || !pane.open[i]) return;
+  const n = mCount(i), around = mAdj(i), flags = around.filter(j => pane.flag[j]).length;
+  if (!n || flags !== n) return;
+  for (const j of around) if (!pane.open[j] && !pane.flag[j]){ if (pane.mine[j]){ pane.boom = j; return minesEnd(false) } mFlood(j) }
+  sfx('key');
+  if (!mSafeLeft()) return minesEnd(true);
+  paneSave(); PANE.mines.render();
+}
+function mFlag(i){
+  if (pane.done || pane.open[i]) return;
+  pane.flag[i] = pane.flag[i] ? 0 : 1; buzz(15); paneSave(); PANE.mines.render();
+}
+function mTap(i, long){
+  if (pane.done) return;
+  if (pane.open[i]) return mChord(i);
+  if (long || pane.flagMode) return mFlag(i);
+  mReveal(i);
+}
+function minesEnd(won){
+  if (pane.t0){ pane.elapsed += Date.now() - pane.t0; pane.t0 = null }
+  pane.done = true; pane.won = won; game.over = true; game.won = won; clearInterval(pTimer); pTimer = null;
+  if (won){
+    pane.mine.forEach((m, i) => { if (m) pane.flag[i] = 1 });
+    const bk = 'ps-minas-best-' + (pane.kind === 'daily' ? 'daily' : pane.diff), best = store.get(bk, null);
+    pane.record = !pane.hints && (!best || pane.elapsed < best); if (pane.record) store.set(bk, pane.elapsed);
+    unlock('minas'); if (pane.diff === 'hard' && pane.kind !== 'daily') unlock('minasdificil');
+    sfx('win'); setTimeout(confetti, 250);
+  } else { sfx('lose'); buzz([60, 40, 120]) }
+  const w = store.get('ps-minas-stats', { played: 0, wins: 0 }); w.played++; if (won) w.wins++; store.set('ps-minas-stats', w);
+  paneSave(); markDay(); PANE.mines.render(); modeLine(); renderSide();
+  emit('mines', { kind: pane.kind, won, diff: pane.diff });
+  setTimeout(minesResult, won ? 1000 : 1400);
+}
+function pctMines(p){
+  const D = mDiffOf(p);
+  if (p.won) return pctTimed(p.elapsed, D.par, (p.hints || 0) * 10, p.hints === 1 ? '1 pista' : `${p.hints} pistas`);
+  const safe = p.R * p.C - p.M, opened = p.open.reduce((s, o, i) => s + (o && !p.mine[i] ? 1 : 0), 0), part = Math.round(opened / safe * 100);
+  return { pct: Math.round(40 * opened / safe), parts: [['💥 Explotó', 0], [`Despejaste ${part} % del tablero`, Math.round(40 * opened / safe)]] };
+}
+const minesLabel = () => pane.kind === 'daily' ? `Buscaminas del día ${new Date().getDate()}/${new Date().getMonth() + 1}` : 'Buscaminas · ' + mDiffOf(pane).label;
+function minesResult(){
+  const t = mmss(pane.elapsed), p = pctMines(pane), bk = 'ps-minas-best-' + (pane.kind === 'daily' ? 'daily' : pane.diff), best = store.get(bk, null);
+  showModal(`<p class="sub">${minesLabel()}</p><h2>${pane.won ? '¡Despejaste el campo! 🚩' : '¡Boom! 💥'}</h2>
+    ${pane.won ? `<p>Tu tiempo</p><div class="code">${t}</div>` : '<p>Pisaste una mina.</p>'}
+    ${pctHTML(p)}
+    ${pane.won ? `<p class="sub">${pane.record ? '¡Nuevo récord!' : best ? `Tu récord: ${mmss(best)}` : ''}</p>` : ''}
+    <div id="rwBox" class="rwbox"></div>
+    <button class="primary" id="mShare">Compartir resultado</button>
+    <button class="secondary" id="mAgain">${pane.kind === 'daily' ? 'Jugar uno libre' : 'Otro buscaminas'}</button>
+    <button class="secondary" id="mSee">Ver el tablero</button>
+    <button class="secondary" id="leaveBtn">Volver al inicio</button>`, () => {
+    showReward();
+    $('mShare').onclick = () => shareOrCopy(withSig(`Palabra Secreta · ${minesLabel()}\n🎯 ${p.pct} % ${pctTier(p.pct).join(' ')}\n💣 ${pane.won ? `Despejado en ${t}` : 'Explotó'} · ${mDiffOf(pane).label}${pane.hints ? ` · ${pane.hints} pista${pane.hints > 1 ? 's' : ''}` : ''}\n¿Me ganas?`), 'Resultado copiado. Pégalo en WhatsApp.');
+    $('mAgain').onclick = () => startMines('free', true);
+    $('mSee').onclick = closeModal;
+    $('leaveBtn').onclick = () => { closeModal(); goHome() };
+  });
+}
+const MNUM = ['', '#4a90e2', '#2f9a5c', '#e0533a', '#7a4fd0', '#b3402a', '#1f9aa0', '#333', '#888'];
+PANE.mines = {
+  build(){
+    $('pane').innerHTML = `<div class="mines" id="mines" style="grid-template-columns:repeat(${pane.C}, var(--mc))"></div>
+      <div class="mbar"><span id="mLeft"></span><button id="mMode" class="mmode" aria-pressed="false">⛏️ Abrir</button></div>`;
+    const g = $('mines');
+    g.innerHTML = Array.from({ length: pane.R * pane.C }, (_, i) => `<button class="mn" data-i="${i}" aria-label="Casilla ${Math.floor(i / pane.C) + 1}, ${i % pane.C + 1}"></button>`).join('');
+    let lp = null, lpDone = false;
+    g.oncontextmenu = e => e.preventDefault();
+    g.onpointerdown = e => {
+      const b = e.target.closest('.mn'); if (!b) return;
+      if (e.button === 2){ lpDone = true; return mTap(+b.dataset.i, true) }
+      lpDone = false; clearTimeout(lp);
+      lp = setTimeout(() => { lpDone = true; mTap(+b.dataset.i, true) }, 420);
+    };
+    g.onpointerup = e => { clearTimeout(lp); const b = e.target.closest('.mn'); if (!b || lpDone || e.button === 2) return; mTap(+b.dataset.i, false) };
+    g.onpointerleave = g.onpointercancel = () => clearTimeout(lp);
+    $('mMode').onclick = () => { pane.flagMode = !pane.flagMode; PANE.mines.render() };
+  },
+  size(){
+    const w = wrap.clientWidth, h = wrap.clientHeight - 56, gap = 2;
+    const s = Math.max(20, Math.floor(Math.min((w - gap * (pane.C - 1)) / pane.C, (h - gap * (pane.R - 1)) / pane.R, innerWidth >= 900 ? 52 : 40)));
+    $('mines').style.setProperty('--mc', s + 'px');
+  },
+  render(){
+    resetVisuals();
+    const cells = $('mines').children, showAll = pane.done;
+    for (let i = 0; i < cells.length; i++){
+      const b = cells[i], o = pane.open[i], m = pane.mine[i], f = pane.flag[i];
+      let cls = 'mn', txt = '', col = '';
+      if (o){ cls += ' op'; const n = mCount(i); if (n){ txt = n; col = MNUM[n] } }
+      else if (showAll && m){ cls += ' bm' + (i === pane.boom ? ' boom' : '') + (f ? ' ok' : ''); txt = f && pane.won ? '🚩' : '💣' }
+      else if (f){ cls += ' fl' + (showAll && !m ? ' bad' : ''); txt = showAll && !m ? '❌' : '🚩' }
+      b.className = cls; b.textContent = txt; b.style.color = col;
+    }
+    const flags = pane.flag.reduce((s, x) => s + x, 0);
+    $('mLeft').textContent = `💣 ${pane.M - flags} por marcar`;
+    $('mMode').textContent = pane.flagMode ? '🚩 Marcar' : '⛏️ Abrir';
+    $('mMode').setAttribute('aria-pressed', pane.flagMode);
+    $('mMode').hidden = pane.done;
+    $('hintLine').hidden = true; this.size();
+  },
+  press(k){ if (k === 'f' || k === 'F'){ pane.flagMode = !pane.flagMode; this.render() } },
+  help(){
+    if (pane.done) return toast('La partida ya terminó');
+    const cand = pane.open.map((o, i) => i).filter(i => !pane.open[i] && !pane.mine[i] && !pane.flag[i]);
+    const edge = cand.filter(i => mAdj(i).some(j => pane.open[j])), pick = (edge.length ? edge : cand);
+    if (!pick.length) return;
+    const i = pick[Math.floor(Math.random() * pick.length)];
+    pane.hints++; paneSave();
+    const b = $('mines').children[i]; if (b){ b.classList.remove('hint'); void b.offsetWidth; b.classList.add('hint') }
+    toast('La casilla que parpadea es segura (−10 % por pista)');
+  },
+  line(){ return `💣 ${pane.kind === 'daily' ? 'Del día' : mDiffOf(pane).label} · ⏱ <span id="pTime">${mmss(pNow())}</span> <button id="mlExit">Salir</button>` },
+  canNew(){ return pane.kind !== 'daily' },
+  next(){ startMines(pane.kind, true) },
+  side(){
+    const r = k => { const v = store.get('ps-minas-best-' + k, null); return v ? mmss(v) : '—' }, s = store.get('ps-minas-stats', { played: 0, wins: 0 });
+    return `<section class="sbox"><h3>Cómo jugar</h3><p class="sidep">Haz clic para abrir una casilla y clic derecho para marcar una mina 🚩. En el teléfono, mantén presionado para marcar o usa el botón ⛏️/🚩. Toca un número ya abierto para abrir sus vecinas si ya marcaste sus minas. 💡 te muestra una casilla segura.</p></section>
+      <section class="sbox"><h3>Tus récords</h3><div class="recs">${Object.entries(MINES_DIFF).map(([k, v]) => `<div><span>💣</span><b>${v.label}</b><em>${r(k)}</em></div>`).join('')}<div><span>📅</span><b>Del día</b><em>${r('daily')}</em></div><div><span>✅</span><b>Ganados</b><em>${s.wins} de ${s.played}</em></div></div></section>`;
+  }
+};
 
 // si la app se queda abierta y cambia el día, refresca el inicio o la palabra del día
 { let dayNow = todayKey();
